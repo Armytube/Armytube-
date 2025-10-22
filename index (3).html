@@ -1,0 +1,382 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>ArmyTube – Views dos MVs do BTS</title>
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <!-- Font -->
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700&display=swap" rel="stylesheet">
+
+  <meta name="description" content="Dashboard simples com visualização das visualizações dos MVs do BTS. Exemplo com Chart.js e dados de demonstração." />
+
+  <style>
+    /* BASE E RESET */
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html,body { height: 100%; }
+    body {
+      font-family: 'Montserrat', sans-serif;
+      background-color: #0d0d0d; /* preto profundo */
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+      -webkit-font-smoothing:antialiased;
+      -moz-osx-font-smoothing:grayscale;
+    }
+
+    /* CABEÇALHO */
+    header {
+      padding: 40px 20px;
+      background: linear-gradient(135deg, #e62117, #b30000); /* vermelho YouTube */
+      text-align: center;
+      color: #fff;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.45);
+      border-bottom: 4px solid rgba(255,255,255,0.07);
+    }
+
+    header h1 {
+      font-size: clamp(1.6rem, 3vw, 2.6rem);
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      text-shadow: 2px 2px 10px rgba(0,0,0,0.4);
+      margin-bottom: 8px;
+    }
+
+    header p {
+      font-size: clamp(0.9rem, 1.7vw, 1.1rem);
+      color: #ffdddd;
+      max-width: 900px;
+      margin: 0.2rem auto 0;
+      line-height: 1.5;
+    }
+
+    main {
+      flex: 1;
+      padding: 30px;
+      width: 100%;
+      max-width: 1100px;
+      margin: 0 auto;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 340px;
+      gap: 24px;
+      align-items: start;
+    }
+
+    @media (max-width: 880px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+      border-radius: 12px;
+      padding: 18px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.55);
+      border: 1px solid rgba(255,255,255,0.03);
+    }
+
+    .chart-header {
+      display:flex;
+      justify-content:space-between;
+      align-items:center;
+      gap:12px;
+      margin-bottom:12px;
+    }
+
+    .controls {
+      display:flex;
+      gap:10px;
+      align-items:center;
+    }
+
+    select, button {
+      background: rgba(255,255,255,0.03);
+      color: #fff;
+      border: 1px solid rgba(255,255,255,0.06);
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      cursor: pointer;
+    }
+
+    button:hover, select:hover { filter:brightness(1.05); }
+
+    canvas { width:100% !important; height: auto !important; }
+
+    /* LISTA LATERAL */
+    .mv-list {
+      display:flex;
+      flex-direction:column;
+      gap:8px;
+      max-height: 520px;
+      overflow:auto;
+      padding-right:6px;
+    }
+
+    .mv-item {
+      display:flex;
+      justify-content:space-between;
+      align-items:center;
+      gap:10px;
+      padding:10px;
+      border-radius:8px;
+      background: rgba(255,255,255,0.015);
+      border: 1px solid rgba(255,255,255,0.02);
+    }
+
+    .mv-item strong { font-size:0.95rem; }
+    .views { color:#ffd7d7; font-weight:700; font-size:0.95rem; }
+
+    footer {
+      padding:18px;
+      text-align:center;
+      font-size:0.9rem;
+      color:#ccc;
+      background:transparent;
+      border-top:1px solid rgba(255,255,255,0.02);
+    }
+
+    .muted { color:#bdbdbd; font-size:0.9rem; }
+
+    /* Scrollbar pequeno e discreto */
+    .mv-list::-webkit-scrollbar { width:8px; }
+    .mv-list::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.05); border-radius:8px; }
+
+    .sr-only {
+      position: absolute !important;
+      width: 1px; height: 1px;
+      padding: 0; margin: -1px;
+      overflow: hidden; clip: rect(0, 0, 0, 0);
+      white-space: nowrap; border: 0;
+    }
+  </style>
+</head>
+<body>
+  <header role="banner">
+    <h1>ArmyTube</h1>
+    <p>Dashboard exemplo mostrando visualizações (views) dos MVs do BTS — demo com Chart.js e dados de exemplo. Substitua os dados estáticos pela API do YouTube quando desejar números atualizados.</p>
+  </header>
+
+  <main role="main">
+    <section class="grid" aria-label="Painel principal">
+      <div class="card" aria-labelledby="chartTitle">
+        <div class="chart-header">
+          <div>
+            <h2 id="chartTitle" style="font-size:1.05rem;">Views dos MVs do BTS</h2>
+            <div class="muted" style="font-size:0.85rem;">Dados de demonstração — clique em um item na lista para destacar</div>
+          </div>
+
+          <div class="controls" role="group" aria-label="Controles do gráfico">
+            <label for="typeSelect" class="sr-only">Tipo de gráfico</label>
+            <select id="typeSelect" title="Tipo de gráfico">
+              <option value="bar">Barras</option>
+              <option value="horizontalBar">Barras Horizontais</option>
+              <option value="pie">Pizza</option>
+            </select>
+
+            <button id="downloadCsv" title="Baixar CSV">Exportar CSV</button>
+          </div>
+        </div>
+
+        <canvas id="viewsChart" role="img" aria-label="Gráfico de barras mostrando visualizações dos MVs do BTS"></canvas>
+      </div>
+
+      <aside class="card" aria-labelledby="listTitle">
+        <h3 id="listTitle" style="font-size:1rem; margin-bottom:8px;">MVs (clique para destacar)</h3>
+        <div id="mvList" class="mv-list" role="list" aria-live="polite"></div>
+        <div style="margin-top:12px; font-size:0.85rem;" class="muted">Números em visualizações (views). Substitua pelos dados reais usando a YouTube Data API (explicado nos comentários do código).</div>
+      </aside>
+    </section>
+  </main>
+
+  <footer role="contentinfo">Criado por ArmyTube • Dados fictícios para demonstração • <span class="muted">Atualize via YouTube Data API para números reais</span></footer>
+
+  <script>
+    /* Dados de demonstração (substitua por consulta real à YouTube Data API quando quiser) */
+    const mvData = [
+      { title: "Dynamite", views: 1800000000 },
+      { title: "Boy With Luv (feat. Halsey)", views: 1400000000 },
+      { title: "Fake Love", views: 1100000000 },
+      { title: "DNA", views: 1500000000 },
+      { title: "Blood Sweat & Tears", views: 950000000 },
+      { title: "IDOL", views: 840000000 },
+      { title: "MIC Drop (Steve Aoki Remix)", views: 770000000 },
+      { title: "Spring Day", views: 700000000 },
+      { title: "Permission to Dance", views: 660000000 },
+      { title: "ON", views: 610000000 }
+    ];
+
+    // utilitário: formata número para exibição
+    function formatViews(n) {
+      if (n >= 1e9) return (n / 1e9).toFixed(2).replace(/\.00$/,'') + 'B';
+      if (n >= 1e6) return (n / 1e6).toFixed(1).replace(/\.0$/,'') + 'M';
+      return n.toLocaleString('pt-BR');
+    }
+
+    // monta lista lateral
+    const mvListEl = document.getElementById('mvList');
+    function renderList(items) {
+      mvListEl.innerHTML = '';
+      items.forEach((m, i) => {
+        const el = document.createElement('button');
+        el.type = 'button';
+        el.className = 'mv-item';
+        el.setAttribute('role','listitem');
+        el.setAttribute('data-index', i);
+        el.innerHTML = `<strong>${m.title}</strong><span class="views">${formatViews(m.views)}</span>`;
+        el.addEventListener('click', () => highlightIndex(i));
+        mvListEl.appendChild(el);
+      });
+    }
+
+    // Chart.js inicialização
+    const ctx = document.getElementById('viewsChart').getContext('2d');
+
+    function createChart(type = 'bar') {
+      const labels = mvData.map(m => m.title);
+      const values = mvData.map(m => m.views);
+
+      const commonOptions = {
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label: (ctx) => {
+                const v = ctx.parsed.y ?? ctx.parsed;
+                return 'Views: ' + (typeof v === 'number' ? v.toLocaleString('pt-BR') : v);
+              }
+            }
+          }
+        },
+        maintainAspectRatio: false,
+        responsive: true,
+        scales: {
+          y: {
+            ticks: {
+              callback: (v) => {
+                // formatação compacta no eixo
+                if (v >= 1e9) return (v/1e9) + 'B';
+                if (v >= 1e6) return (v/1e6) + 'M';
+                return v;
+              }
+            },
+            grid: { color: 'rgba(255,255,255,0.04)' }
+          },
+          x: {
+            grid: { color: 'rgba(255,255,255,0.01)' },
+            ticks: { color: '#fff' }
+          }
+        }
+      };
+
+      const cfg = {
+        type: type === 'horizontalBar' ? 'bar' : type,
+        data: {
+          labels,
+          datasets: [{
+            label: 'Views',
+            data: values,
+            backgroundColor: Array.from({length: values.length}, (_, idx) => `rgba(230,33,23,${0.85 - idx*0.03})`),
+            borderColor: 'rgba(255,255,255,0.06)',
+            borderWidth: 1,
+            hoverBackgroundColor: 'rgba(255,120,120,0.95)'
+          }]
+        },
+        options: Object.assign({}, commonOptions, type === 'horizontalBar' ? {
+          indexAxis: 'y',
+          scales: {
+            x: { grid: { color: 'rgba(255,255,255,0.04)' } },
+            y: { ticks: { autoSkip: false }, grid: { display: false } }
+          }
+        } : {})
+      };
+
+      return new Chart(ctx, cfg);
+    }
+
+    // variável para manipular o chart atual
+    let chart = createChart('bar');
+
+    // Highlight: destaca uma barra do gráfico
+    function highlightIndex(i) {
+      // animação simples: diminuir alpha das demais
+      chart.data.datasets[0].backgroundColor = chart.data.datasets[0].backgroundColor.map((c, idx) => {
+        return idx === i ? 'rgba(255,90,90,1)' : 'rgba(255,255,255,0.06)';
+      });
+      chart.update();
+      // rolar a lista para o item selecionado (acessibilidade)
+      const btn = mvListEl.querySelector(`[data-index="${i}"]`);
+      if (btn) btn.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    // renderiza lista inicialmente
+    renderList(mvData);
+
+    // Controle de tipo de gráfico
+    document.getElementById('typeSelect').addEventListener('change', (e) => {
+      const t = e.target.value;
+      // destruir e recriar (Chart.js)
+      chart.destroy();
+      chart = createChart(t);
+    });
+
+    // Exportar CSV
+    document.getElementById('downloadCsv').addEventListener('click', () => {
+      const header = ['Title','Views'];
+      const rows = mvData.map(m => [m.title, m.views]);
+      const csv = [header, ...rows].map(r => r.map(cell => `"${String(cell).replace(/"/g,'""')}"`).join(',')).join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'bts_mvs_views.csv';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    });
+
+    // Observação: exemplo simples de como buscar dados reais (YouTube Data API v3).
+    // Comentado para não executar sem chaves e configuração.
+    /*
+    async function fetchYouTubeViews(apiKey, videoIds) {
+      // videoIds: "id1,id2,id3"
+      const url = `https://www.googleapis.com/youtube/v3/videos?part=statistics,snippet&id=${videoIds}&key=${apiKey}`;
+      const res = await fetch(url);
+      const json = await res.json();
+      // transformar json.items em mvData conforme necessário:
+      // json.items.forEach(item => { title: item.snippet.title; views: parseInt(item.statistics.viewCount) })
+    }
+    */
+    // Segurança/limite: crie e armazene sua API Key com cuidado (não exponha em clientes públicos),
+    // considere usar um backend para armazenar a chave e fazer as requisições.
+
+    // A11y: adicionar título dinâmico para o canvas com resumo
+    function updateCanvasAriaSummary() {
+      const total = mvData.reduce((s, m) => s + m.views, 0);
+      const top = mvData.slice().sort((a,b)=>b.views-a.views)[0];
+      document.getElementById('viewsChart').setAttribute('aria-label',
+        `Gráfico mostrando ${mvData.length} MVs. Total aproximado de visualizações: ${total.toLocaleString('pt-BR')}. MV com mais views: ${top.title} com ${formatViews(top.views)}.`);
+    }
+    updateCanvasAriaSummary();
+
+    // Manter o gráfico responsivo ao redimensionar e evitar corte vertical
+    (function adjustCanvasHeight() {
+      const c = document.getElementById('viewsChart');
+      function setHeight() {
+        // altura mínima para ficar legível em desktop, reduz em mobile
+        c.height = Math.max(300, Math.min(window.innerHeight * 0.55, 520));
+      }
+      setHeight();
+      window.addEventListener('resize', setHeight);
+    })();
+
+  </script>
+</body>
+</html>
